@@ -47,6 +47,18 @@ namespace XcelerateLinks.Mvc.Controllers
                 }
 
                 model.Users = await resp.Content.ReadFromJsonAsync<IEnumerable<UserDTO>>() ?? Array.Empty<UserDTO>();
+
+                // Load filter dropdowns
+                var natResp = await client.GetAsync("api/users/lookups/nationalities");
+                ViewBag.Nationalities = natResp.IsSuccessStatusCode
+                    ? await natResp.Content.ReadFromJsonAsync<IEnumerable<LookupItem>>() ?? Array.Empty<LookupItem>()
+                    : Array.Empty<LookupItem>();
+
+                var jrResp = await client.GetAsync("api/users/lookups/jobroles");
+                ViewBag.JobRoles = jrResp.IsSuccessStatusCode
+                    ? await jrResp.Content.ReadFromJsonAsync<IEnumerable<LookupItem>>() ?? Array.Empty<LookupItem>()
+                    : Array.Empty<LookupItem>();
+
                 return View(model);
             }
 

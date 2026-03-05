@@ -110,6 +110,7 @@ namespace APIPSI16.Controllers
             var app = await _db.JobApplications
                 .Include(a => a.Opportunity).ThenInclude(o => o.Company)
                 .Include(a => a.User)
+                .Include(a => a.InterviewRounds).ThenInclude(r => r.InterviewerUser)
                 .FirstOrDefaultAsync(a => a.JobApplicationId == id);
             if (app == null) return NotFound();
 

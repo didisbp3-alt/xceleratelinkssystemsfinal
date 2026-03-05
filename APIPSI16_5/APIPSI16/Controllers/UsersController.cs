@@ -692,6 +692,65 @@ namespace APIPSI16.Controllers
             return Ok(new { UserCount = userCount, CompanyCount = companyCount, OppCount = oppCount, ActiveConnections = activeConnections });
         }
 
+        // GET: api/users/admin/revenue – admin-only revenue analytics
+        [HttpGet("admin/revenue")]
+        [Authorize(Roles = "0")]
+        public async Task<IActionResult> GetRevenueStats()
+        {
+            const decimal proPrice = 9m;
+            const decimal enterprisePrice = 29m;
+
+            var planCounts = await _context.Users
+                .Where(u => u.Role != 0)
+                .GroupBy(u => u.SubscriptionPlan)
+                .Select(g => new { Plan = g.Key, Count = g.Count() })
+                .ToListAsync();
+
+            var freeCount = planCounts.FirstOrDefault(p => p.Plan == 0)?.Count ?? 0;
+            var proCount = planCounts.FirstOrDefault(p => p.Plan == 1)?.Count ?? 0;
+            var enterpriseCount = planCounts.FirstOrDefault(p => p.Plan == 2)?.Count ?? 0;
+            var totalUsers = freeCount + proCount + enterpriseCount;
+
+            var monthlyRevenue = (proCount * proPrice) + (enterpriseCount * enterprisePrice);
+            var yearlyRevenue = monthlyRevenue * 12;
+
+            // Monthly new-user count for the last 12 months (approximate growth via job applications)
+            // Since User doesn't have a CreatedAt, we estimate from audit logs or return a static breakdown
+            var now = DateTime.UtcNow;
+            var last12Months = Enumerable.Range(0, 12)
+                .Select(i => now.AddMonths(-i))
+                .OrderBy(d => d)
+                .Select(d => new { Year = d.Year, Month = d.Month, Label = d.ToString("MMM yyyy") })
+                .ToList();
+
+            // Build application-count-per-month as a proxy for platform growth
+            var appsByMonth = await _context.JobApplications
+                .Where(a => a.AppliedAt >= now.AddMonths(-12))
+                .GroupBy(a => new { a.AppliedAt.Year, a.AppliedAt.Month })
+                .Select(g => new { g.Key.Year, g.Key.Month, Count = g.Count() })
+                .ToListAsync();
+
+            var monthlyActivity = last12Months.Select(m => new
+            {
+                m.Label,
+                ApplicationCount = appsByMonth.FirstOrDefault(a => a.Year == m.Year && a.Month == m.Month)?.Count ?? 0,
+                EstimatedRevenue = monthlyRevenue // current steady-state estimate
+            }).ToList();
+
+            return Ok(new
+            {
+                FreeCount = freeCount,
+                ProCount = proCount,
+                EnterpriseCount = enterpriseCount,
+                TotalUsers = totalUsers,
+                ProPrice = proPrice,
+                EnterprisePrice = enterprisePrice,
+                MonthlyRevenue = monthlyRevenue,
+                YearlyRevenue = yearlyRevenue,
+                MonthlyActivity = monthlyActivity
+            });
+        }
+
     }
 
     public class UpdateSubscriptionDto

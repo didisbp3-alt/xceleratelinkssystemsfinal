@@ -1,6 +1,8 @@
 @model UserFilterViewModel
 @{
     ViewData["Title"] = "Utilizadores";
+    var nationalities = ViewBag.Nationalities as IEnumerable<XcelerateLinks.Mvc.Controllers.UsersController.LookupItem> ?? Enumerable.Empty<XcelerateLinks.Mvc.Controllers.UsersController.LookupItem>();
+    var jobRoles = ViewBag.JobRoles as IEnumerable<XcelerateLinks.Mvc.Controllers.UsersController.LookupItem> ?? Enumerable.Empty<XcelerateLinks.Mvc.Controllers.UsersController.LookupItem>();
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -13,12 +15,38 @@
 
 <form asp-action="Index" method="get" class="row g-3 align-items-end mb-4">
     <div class="col-md-4">
-        <label asp-for="JobPreference" class="form-label">Preferência de trabalho (ID)</label>
-        <input asp-for="JobPreference" class="form-control" />
+        <label asp-for="JobPreference" class="form-label">Área de trabalho</label>
+        <select asp-for="JobPreference" class="form-select">
+            <option value="">— Todas as áreas —</option>
+            @foreach (var jr in jobRoles)
+            {
+                if (Model.JobPreference == jr.Id)
+                {
+                    <option value="@jr.Id" selected>@jr.Name</option>
+                }
+                else
+                {
+                    <option value="@jr.Id">@jr.Name</option>
+                }
+            }
+        </select>
     </div>
     <div class="col-md-4">
-        <label asp-for="Nationality" class="form-label">Nacionalidade (ID)</label>
-        <input asp-for="Nationality" class="form-control" />
+        <label asp-for="Nationality" class="form-label">Nacionalidade</label>
+        <select asp-for="Nationality" class="form-select">
+            <option value="">— Todas as nacionalidades —</option>
+            @foreach (var n in nationalities)
+            {
+                if (Model.Nationality == n.Id)
+                {
+                    <option value="@n.Id" selected>@n.Name</option>
+                }
+                else
+                {
+                    <option value="@n.Id">@n.Name</option>
+                }
+            }
+        </select>
     </div>
     <div class="col-md-4">
         <button type="submit" class="btn btn-primary">Filtrar</button>
@@ -36,7 +64,8 @@
         <tr>
             <th>Nome</th>
             <th>Email</th>
-            <th>Role</th>
+            <th>Função</th>
+            <th>Subscrição</th>
             <th></th>
         </tr>
     </thead>
@@ -45,10 +74,13 @@
     {
         var roleName = user.Role == 0 ? "Admin" : user.Role == 2 ? "Empregador" : user.Role == 3 ? "⏳ Pendente" : "Utilizador";
         var roleColor = user.Role == 0 ? "danger" : user.Role == 2 ? "success" : user.Role == 3 ? "warning" : "secondary";
+        var planName = user.SubscriptionPlan switch { 1 => "Pro", 2 => "Enterprise", _ => "Free" };
+        var planColor = user.SubscriptionPlan switch { 1 => "primary", 2 => "success", _ => "secondary" };
         <tr class="@(user.Role == 3 ? "table-warning" : "")">
             <td>@user.Name</td>
             <td>@user.Email</td>
             <td><span class="badge bg-@roleColor">@roleName</span></td>
+            <td><span class="badge bg-@planColor">@planName</span></td>
             <td class="text-end">
                 <a asp-action="Details" asp-route-id="@user.UserId" class="btn btn-sm btn-outline-secondary">Detalhes</a>
                 <a asp-action="Edit" asp-route-id="@user.UserId" class="btn btn-sm btn-outline-primary">Editar</a>
@@ -68,3 +100,4 @@
     }
     </tbody>
 </table>
+

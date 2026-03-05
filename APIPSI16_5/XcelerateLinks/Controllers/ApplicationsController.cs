@@ -65,6 +65,13 @@ namespace XcelerateLinks.Mvc.Controllers
 
             var application = await resp.Content.ReadFromJsonAsync<JobApplication>();
             if (application == null) return RedirectToAction(nameof(Index));
+
+            // Load job roles for tag display
+            var jrResp = await client.GetAsync("api/users/lookups/jobroles");
+            ViewBag.JobRoles = jrResp.IsSuccessStatusCode
+                ? await jrResp.Content.ReadFromJsonAsync<IEnumerable<XcelerateLinks.Mvc.Controllers.UsersController.LookupItem>>() ?? Array.Empty<XcelerateLinks.Mvc.Controllers.UsersController.LookupItem>()
+                : Array.Empty<XcelerateLinks.Mvc.Controllers.UsersController.LookupItem>();
+
             return View(application);
         }
 

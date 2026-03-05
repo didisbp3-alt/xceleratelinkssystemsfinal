@@ -137,6 +137,44 @@ namespace XcelerateLinks.Mvc.Controllers
             }
         }
 
+        [Authorize]
+        public async Task<IActionResult> Profit()
+        {
+            if (!await ValidateSessionAsync())
+                return RedirectToAction("Login", "Account");
+
+            var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value;
+            if (roleClaim != "0")
+                return Forbid();
+
+            try
+            {
+                var client = _httpFactory.CreateClient("Api");
+                var token = Request.Cookies["ApiAccessToken"];
+                if (!string.IsNullOrWhiteSpace(token))
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var resp = await client.GetAsync("api/users/admin/revenue");
+                if (resp.IsSuccessStatusCode)
+                {
+                    var json = await resp.Content.ReadAsStringAsync();
+                    var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                    var stats = System.Text.Json.JsonSerializer.Deserialize<RevenueStats>(json, options);
+                    if (stats != null)
+                        ViewBag.Revenue = stats;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Profit page error: {ex.Message}");
+            }
+
+            if (ViewBag.Revenue == null)
+                ViewBag.Revenue = new RevenueStats();
+
+            return View("Profit");
+        }
+
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
@@ -150,6 +188,26 @@ namespace XcelerateLinks.Mvc.Controllers
         private class UserDto
         {
             public int Role { get; set; }
+        }
+
+        public class RevenueStats
+        {
+            public int FreeCount { get; set; }
+            public int ProCount { get; set; }
+            public int EnterpriseCount { get; set; }
+            public int TotalUsers { get; set; }
+            public decimal ProPrice { get; set; } = 9m;
+            public decimal EnterprisePrice { get; set; } = 29m;
+            public decimal MonthlyRevenue { get; set; }
+            public decimal YearlyRevenue { get; set; }
+            public List<MonthlyActivityItem> MonthlyActivity { get; set; } = new();
+        }
+
+        public class MonthlyActivityItem
+        {
+            public string Label { get; set; } = "";
+            public int ApplicationCount { get; set; }
+            public decimal EstimatedRevenue { get; set; }
         }
     }
 }
