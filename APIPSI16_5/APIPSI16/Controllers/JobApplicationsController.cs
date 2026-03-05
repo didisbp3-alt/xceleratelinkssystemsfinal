@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using APIPSI16.Data;
 using APIPSI16.Models;
 using APIPSI16.Models.DTOs;
+using APIPSI16.Services;
 
 namespace APIPSI16.Controllers
 {
@@ -476,6 +477,8 @@ namespace APIPSI16.Controllers
             app.Status = newStatus;
             app.ApplicantResponse = null; // reset applicant response on new stage
             app.UpdatedAt = DateTime.UtcNow;
+            if (!string.IsNullOrWhiteSpace(dto.Notes))
+                app.LatestEmployerMessage = dto.Notes.Trim();
             _db.JobApplications.Update(app);
 
             await _db.AuditLogs.AddAsync(new AuditLog
@@ -518,23 +521,33 @@ namespace APIPSI16.Controllers
 
         private async Task<int> CalculateMatchScoreAsync(int userId, Opportunity? opp)
         {
-            if (opp == null || string.IsNullOrWhiteSpace(opp.RequiredJobRoleIds)) return 0;
+            if (opp == null) return 0;
 
-            var requiredRoleIds = opp.RequiredJobRoleIds
-                .Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => int.TryParse(s.Trim(), out var v) ? v : 0)
-                .Where(v => v > 0)
-                .ToHashSet();
+            var user = await _db.Users.FindAsync(userId);
 
-            if (requiredRoleIds.Count == 0) return 0;
+            var requiredRoleIds = string.IsNullOrWhiteSpace(opp.RequiredJobRoleIds)
+                ? new HashSet<int>()
+                : opp.RequiredJobRoleIds
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(s => int.TryParse(s.Trim(), out var v) ? v : 0)
+                    .Where(v => v > 0)
+                    .ToHashSet();
 
-            var userPrefIds = await _db.UserJobPreferences
-                .Where(p => p.UserId == userId)
-                .Select(p => p.JobRoleId)
-                .ToListAsync();
+            int roleScore = 0;
+            if (requiredRoleIds.Count > 0)
+            {
+                var userPrefIds = await _db.UserJobPreferences
+                    .Where(p => p.UserId == userId)
+                    .Select(p => p.JobRoleId)
+                    .ToListAsync();
+                var matches = userPrefIds.Count(id => requiredRoleIds.Contains(id));
+                roleScore = (int)Math.Round((double)matches / requiredRoleIds.Count * 100);
+            }
 
-            var matches = userPrefIds.Count(id => requiredRoleIds.Contains(id));
-            return (int)Math.Round((double)matches / requiredRoleIds.Count * 100);
+            bool locationMatched = MatchScoreHelper.LocationsMatch(user?.Location, opp.Location);
+            bool hasLocations = !string.IsNullOrWhiteSpace(user?.Location) && !string.IsNullOrWhiteSpace(opp.Location);
+
+            return MatchScoreHelper.ComputeWeightedScore(roleScore, locationMatched, requiredRoleIds.Count > 0, hasLocations);
         }
 
         private int? GetUserId()

@@ -292,6 +292,15 @@
         }
     </div>
 
+    @* Employer message to applicant *@
+    @if (!string.IsNullOrEmpty(Model.LatestEmployerMessage))
+    {
+        <div class="app-detail-card" style="border-color: rgba(0,82,204,0.3);">
+            <h4>💬 Mensagem do Recrutador</h4>
+            <div class="cover-letter-box" style="border-left: 3px solid #0052CC; background: rgba(0,82,204,0.06);">@Model.LatestEmployerMessage</div>
+        </div>
+    }
+
     <!-- Interview Rounds -->
     @if (Model.InterviewRounds != null && Model.InterviewRounds.Any())
     {

@@ -167,6 +167,8 @@ namespace APIPSI16.Controllers
                 UserId = user.UserId,
                 Name = user.Name,
                 Email = user.Email,
+                Username = user.Username,
+                Location = user.Location,
                 PhoneNumber = user.PhoneNumber,
                 Nationality = user.Nationality,
                 JobPreference = user.JobPreference,
@@ -547,6 +549,7 @@ namespace APIPSI16.Controllers
                 existing.JobPreference = updated.JobPreference;
                 existing.ProfileBio = updated.ProfileBio;
                 existing.DoB = updated.DoB;
+                existing.Location = updated.Location;
                 // Do NOT allow non-admins to change Email, Role, PasswordHash
             }
             else
@@ -554,12 +557,14 @@ namespace APIPSI16.Controllers
                 // Admin can update most fields; don't automatically accept a plaintext password here
                 existing.Name = updated.Name;
                 existing.Email = updated.Email;
+                existing.Username = updated.Username;
                 existing.PhoneNumber = updated.PhoneNumber;
                 existing.Nationality = updated.Nationality;
                 existing.JobPreference = updated.JobPreference;
                 existing.ProfileBio = updated.ProfileBio;
                 existing.DoB = updated.DoB;
                 existing.Role = updated.Role;
+                existing.Location = updated.Location;
                 // If you want admins to reset passwords, provide a dedicated endpoint that accepts a hashed password
             }
 

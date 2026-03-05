@@ -25,6 +25,12 @@ public partial class User
 
     public string? PasswordHash { get; set; }
 
+    /// <summary>Unique login handle chosen by the user (e.g. @john_doe). Used for authentication alongside email.</summary>
+    public string? Username { get; set; }
+
+    /// <summary>User's city/region (e.g. "Lisboa", "Porto"). Used for location-based opportunity matching.</summary>
+    public string? Location { get; set; }
+
     public string? ProfilePictureUrl { get; set; }
 
     public string? BannerUrl { get; set; }

@@ -163,6 +163,12 @@
                             <span class="app-status-dot" style="background: @color;"></span>
                             @label
                         </span>
+                        @if (!string.IsNullOrEmpty(app.LatestEmployerMessage))
+                        {
+                            <div style="margin-top:0.4rem;font-size:0.78rem;color:#60a5fa;display:flex;align-items:center;gap:0.3rem;">
+                                💬 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px;">@app.LatestEmployerMessage</span>
+                            </div>
+                        }
                         <div class="app-meta">
                             Candidatado em @app.AppliedAt.ToString("d MMM yyyy")
                             @if (!string.IsNullOrEmpty(app.Name))

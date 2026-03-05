@@ -161,6 +161,7 @@ namespace XcelerateLinks.Mvc.Controllers
             {
                 Name = model.Name,
                 Email = model.Email,
+                Username = model.Username,
                 PhoneNumber = model.PhoneNumber,
                 Nationality = model.Nationality,
                 JobPreference = model.JobPreference,

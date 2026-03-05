@@ -31,6 +31,9 @@ public partial class JobApplication
     /// <summary>Response from the applicant: null=no action needed, 1=accepted, 2=declined.</summary>
     public byte? ApplicantResponse { get; set; }
 
+    /// <summary>Latest message/note from the employer, shown to the applicant at the current stage.</summary>
+    public string? LatestEmployerMessage { get; set; }
+
     public virtual Opportunity Opportunity { get; set; } = null!;
 
     public virtual User User { get; set; } = null!;

@@ -1,5 +1,6 @@
 ﻿    using APIPSI16.Data;
 using APIPSI16.Models;
+using APIPSI16.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -195,6 +196,8 @@ namespace APIPSI16.Controllers
             var uid = GetCurrentUserId();
             if (uid == null) return Unauthorized();
 
+            var user = await _context.Users.FindAsync(uid.Value);
+
             var opportunities = await _context.Opportunities
                 .Include(o => o.Company)
                 .ToListAsync();
@@ -204,10 +207,7 @@ namespace APIPSI16.Controllers
                 .Select(p => p.JobRoleId)
                 .ToListAsync();
 
-            var userSkillIds = await _context.UserSkills
-                .Where(us => us.UserId == uid.Value)
-                .Select(us => us.SkillId)
-                .ToListAsync();
+            var userLocation = user?.Location;
 
             var results = opportunities.Select(o =>
             {
@@ -218,12 +218,19 @@ namespace APIPSI16.Controllers
                         .Where(v => v > 0)
                         .ToHashSet();
 
-                int matchScore = 0;
+                // Job role score (70% weight)
+                int roleScore = 0;
                 if (requiredRoleIds.Count > 0)
                 {
                     var matches = userPrefIds.Count(id => requiredRoleIds.Contains(id));
-                    matchScore = (int)Math.Round((double)matches / requiredRoleIds.Count * 100);
+                    roleScore = (int)Math.Round((double)matches / requiredRoleIds.Count * 100);
                 }
+
+                // Location score (30% weight)
+                bool locationMatched = MatchScoreHelper.LocationsMatch(userLocation, o.Location);
+                bool hasLocations = !string.IsNullOrWhiteSpace(userLocation) && !string.IsNullOrWhiteSpace(o.Location);
+
+                int matchScore = MatchScoreHelper.ComputeWeightedScore(roleScore, locationMatched, requiredRoleIds.Count > 0, hasLocations);
 
                 return new
                 {
@@ -245,23 +252,31 @@ namespace APIPSI16.Controllers
 
         private async Task<int> CalculateMatchScoreAsync(int userId, Opportunity opp)
         {
-            if (string.IsNullOrWhiteSpace(opp.RequiredJobRoleIds)) return 0;
+            var user = await _context.Users.FindAsync(userId);
 
-            var requiredRoleIds = opp.RequiredJobRoleIds
-                .Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => int.TryParse(s.Trim(), out var v) ? v : 0)
-                .Where(v => v > 0)
-                .ToHashSet();
+            var requiredRoleIds = string.IsNullOrWhiteSpace(opp.RequiredJobRoleIds)
+                ? new HashSet<int>()
+                : opp.RequiredJobRoleIds
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(s => int.TryParse(s.Trim(), out var v) ? v : 0)
+                    .Where(v => v > 0)
+                    .ToHashSet();
 
-            if (requiredRoleIds.Count == 0) return 0;
+            int roleScore = 0;
+            if (requiredRoleIds.Count > 0)
+            {
+                var userPrefIds = await _context.UserJobPreferences
+                    .Where(p => p.UserId == userId)
+                    .Select(p => p.JobRoleId)
+                    .ToListAsync();
+                var matches = userPrefIds.Count(id => requiredRoleIds.Contains(id));
+                roleScore = (int)Math.Round((double)matches / requiredRoleIds.Count * 100);
+            }
 
-            var userPrefIds = await _context.UserJobPreferences
-                .Where(p => p.UserId == userId)
-                .Select(p => p.JobRoleId)
-                .ToListAsync();
+            bool locationMatched = MatchScoreHelper.LocationsMatch(user?.Location, opp.Location);
+            bool hasLocations = !string.IsNullOrWhiteSpace(user?.Location) && !string.IsNullOrWhiteSpace(opp.Location);
 
-            var matches = userPrefIds.Count(id => requiredRoleIds.Contains(id));
-            return (int)Math.Round((double)matches / requiredRoleIds.Count * 100);
+            return MatchScoreHelper.ComputeWeightedScore(roleScore, locationMatched, requiredRoleIds.Count > 0, hasLocations);
         }
 
         private bool OpportunityExists(int id)

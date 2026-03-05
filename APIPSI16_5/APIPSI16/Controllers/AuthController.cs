@@ -51,7 +51,7 @@ namespace APIPSI16.Controllers
             var user = await _db.Users
                 .FirstOrDefaultAsync(u =>
                     (u.Email != null && u.Email.ToLower() == normalized) ||
-                    (u.Name != null && u.Name.ToLower() == normalized));
+                    (u.Username != null && u.Username.ToLower() == normalized));
 
             if (user == null)
             {
@@ -160,6 +160,10 @@ namespace APIPSI16.Controllers
             if (await _db.Users.AnyAsync(u => u.Email == req.Email))
                 return Conflict("Email already in use.");
 
+            if (!string.IsNullOrWhiteSpace(req.Username) &&
+                await _db.Users.AnyAsync(u => u.Username != null && u.Username.ToLower() == req.Username.Trim().ToLowerInvariant()))
+                return Conflict("Username already in use.");
+
             var requestedRole = req.Role ?? 1;
             var callerRole = User.FindFirst(ClaimTypes.Role)?.Value;
 
@@ -174,6 +178,7 @@ namespace APIPSI16.Controllers
             {
                 Name = req.Name,
                 Email = req.Email,
+                Username = string.IsNullOrWhiteSpace(req.Username) ? null : req.Username.Trim(),
                 PhoneNumber = req.PhoneNumber,
                 Nationality = req.Nationality,
                 JobPreference = req.JobPreference,
@@ -227,7 +232,7 @@ namespace APIPSI16.Controllers
             try
             {
                 var user = await _db.Users.SingleOrDefaultAsync(u =>
-                    u.Name == req.Username || u.Email == req.Username);
+                    u.Username == req.Username || u.Email == req.Username);
 
                 if (user == null)
                 {
@@ -300,6 +305,7 @@ namespace APIPSI16.Controllers
     {
         public string Name { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public string? Username { get; set; }
         public string? PhoneNumber { get; set; }
         public int? Nationality { get; set; }
         public int? JobPreference { get; set; }
